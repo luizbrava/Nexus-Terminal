@@ -1,0 +1,327 @@
+<!DOCTYPE html>
+<html lang="pt-BR" class="scroll-smooth">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>NEXUS | Terminal Operacional</title>
+    
+    <!-- Bibliotecas -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.2/gsap.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/vanilla-tilt/1.8.0/vanilla-tilt.min.js"></script>
+    
+    <!-- Fontes -->
+    <link href="https://fonts.googleapis.com/css2?family=Share+Tech+Mono&family=Syncopate:wght@400;700&display=swap" rel="stylesheet">
+    
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        mono: ['Share Tech Mono', 'monospace'],
+                        display: ['Syncopate', 'sans-serif'],
+                    },
+                    colors: {
+                        void: '#050505',
+                        danger: '#ff003c', /* Vermelho agressivo */
+                        cyber: '#00f0ff', /* Ciano puro */
+                    }
+                }
+            }
+        }
+    </script>
+
+    <style>
+        body {
+            background-color: #050505;
+            color: #e0e0e0;
+            overflow-x: hidden;
+            font-family: 'Share Tech Mono', monospace;
+        }
+
+        /* Efeito de Monitor Antigo (Scanlines) */
+        .scanlines {
+            position: fixed; top: 0; left: 0; width: 100vw; height: 100vh;
+            background: linear-gradient(rgba(18, 16, 16, 0) 50%, rgba(0, 0, 0, 0.25) 50%), linear-gradient(90deg, rgba(255, 0, 0, 0.06), rgba(0, 255, 0, 0.02), rgba(0, 0, 255, 0.06));
+            background-size: 100% 2px, 3px 100%;
+            z-index: 9998; pointer-events: none; opacity: 0.4;
+        }
+
+        /* Cortes Diagonais Agressivos */
+        .cut-corner {
+            clip-path: polygon(0 0, 100% 0, 100% calc(100% - 30px), calc(100% - 30px) 100%, 0 100%);
+        }
+        .cut-corner-reverse {
+            clip-path: polygon(30px 0, 100% 0, 100% 100%, 0 100%, 0 30px);
+        }
+        .btn-cut {
+            clip-path: polygon(15px 0, 100% 0, 100% calc(100% - 15px), calc(100% - 15px) 100%, 0 100%, 0 15px);
+        }
+
+        /* Glitch Effect no Texto */
+        .glitch-wrapper { position: relative; display: inline-block; }
+        .glitch { position: relative; color: white; z-index: 1; }
+        .glitch::before, .glitch::after {
+            content: attr(data-text); position: absolute; top: 0; left: 0; width: 100%; height: 100%;
+            background: #050505;
+        }
+        .glitch::before {
+            left: 2px; text-shadow: -2px 0 #ff003c;
+            clip: rect(44px, 450px, 56px, 0);
+            animation: glitch-anim 5s infinite linear alternate-reverse; z-index: -1;
+        }
+        .glitch::after {
+            left: -2px; text-shadow: -2px 0 #00f0ff;
+            clip: rect(44px, 450px, 56px, 0);
+            animation: glitch-anim2 5s infinite linear alternate-reverse; z-index: -2;
+        }
+
+        @keyframes glitch-anim {
+            0% { clip: rect(12px, 9999px, 59px, 0); }
+            5% { clip: rect(65px, 9999px, 10px, 0); }
+            10% { clip: rect(43px, 9999px, 33px, 0); }
+            15% { clip: rect(89px, 9999px, 98px, 0); }
+            20% { clip: rect(10px, 9999px, 40px, 0); transform: translate(-2px, 2px); }
+            25% { clip: rect(54px, 9999px, 21px, 0); transform: translate(2px, -2px); }
+            30% { clip: rect(12px, 9999px, 80px, 0); }
+            100% { clip: rect(12px, 9999px, 80px, 0); }
+        }
+        @keyframes glitch-anim2 {
+            0% { clip: rect(65px, 9999px, 100px, 0); }
+            5% { clip: rect(5px, 9999px, 53px, 0); }
+            10% { clip: rect(89px, 9999px, 12px, 0); }
+            15% { clip: rect(32px, 9999px, 99px, 0); transform: translate(2px, -2px); }
+            20% { clip: rect(65px, 9999px, 21px, 0); transform: translate(-2px, 2px); }
+            100% { clip: rect(65px, 9999px, 21px, 0); }
+        }
+
+        /* Terminal Boot Screen */
+        #boot-screen {
+            position: fixed; inset: 0; background: #050505; z-index: 99999;
+            display: flex; flex-direction: column; justify-content: flex-end; padding: 40px;
+        }
+
+        /* Scrollbar Oculta */
+        ::-webkit-scrollbar { display: none; }
+
+        section { padding: 100px 0; }
+    </style>
+</head>
+<body>
+
+    <!-- Efeito de Tela CRT -->
+    <div class="scanlines"></div>
+
+    <!-- Tela de Boot -->
+    <div id="boot-screen">
+        <div id="boot-text" class="text-cyber text-sm md:text-xl flex flex-col gap-2">
+            <p>> INICIANDO PROTOCOLO NEXUS...</p>
+            <p>> ESTABELECENDO CONEXÃO SEGURA...</p>
+            <p>> CARREGANDO INVENTÁRIO...</p>
+            <p>> ACESSO CONCEDIDO.</p>
+        </div>
+    </div>
+
+    <!-- Navbar -->
+    <nav class="fixed w-full z-50 top-0 border-b border-white/10 bg-void/80 backdrop-blur-sm" id="navbar">
+        <div class="container mx-auto px-6 py-4 flex justify-between items-center">
+            <div class="text-xl md:text-2xl font-display font-bold text-white tracking-tighter">
+                NEX<span class="text-danger">US</span>
+            </div>
+            <div class="hidden md:flex space-x-12 uppercase text-xs font-bold text-gray-500 tracking-widest">
+                <a href="#hardware" class="hover:text-cyber transition-colors">> Hardware</a>
+                <a href="#loot" class="hover:text-danger transition-colors">> Loot_Box</a>
+            </div>
+            <button class="btn-cut bg-danger text-void px-6 py-2 font-display font-bold text-xs uppercase hover:bg-white transition-colors">
+                [ CONECTAR ]
+            </button>
+        </div>
+    </nav>
+
+    <!-- Hero Section -->
+    <header class="relative min-h-screen flex items-center justify-center pt-20 border-b border-white/5">
+        <div class="absolute inset-0 opacity-20">
+            <!-- Fundo quadriculado (Grid) -->
+            <div class="w-full h-full" style="background-image: linear-gradient(rgba(255, 255, 255, 0.05) 1px, transparent 1px), linear-gradient(90deg, rgba(255, 255, 255, 0.05) 1px, transparent 1px); background-size: 40px 40px;"></div>
+        </div>
+        
+        <div class="container mx-auto px-6 relative z-10 grid grid-cols-1 lg:grid-cols-2 gap-12 items-center">
+            <div class="order-2 lg:order-1">
+                <div class="inline-block bg-white/10 text-cyber px-3 py-1 text-[10px] uppercase tracking-widest mb-6 border-l-2 border-cyber">
+                    SISTEMA ONLINE v.3.0
+                </div>
+                <h1 class="text-5xl md:text-7xl lg:text-8xl font-display font-bold mb-6 text-white leading-none uppercase glitch-wrapper">
+                    <span class="glitch" data-text="UPGRADE">UPGRADE</span><br>
+                    <span class="text-transparent bg-clip-text bg-gradient-to-r from-danger to-orange-500">REALITY.</span>
+                </h1>
+                <p class="text-gray-400 text-sm md:text-base max-w-md mb-10 leading-relaxed border-l border-white/20 pl-4">
+                    Equipamentos forjados para quem não aceita menos que o topo do placar. O seu setup define as suas regras.
+                </p>
+                <div class="flex flex-col sm:flex-row gap-4">
+                    <a href="#loot" class="btn-cut bg-cyber text-void px-8 py-4 font-bold text-center uppercase tracking-widest hover:bg-white transition-colors">
+                        ACESSAR ARSENAL
+                    </a>
+                </div>
+            </div>
+            
+            <!-- Imagem "Diferentona" Flutuante -->
+            <div class="order-1 lg:order-2 relative flex justify-center float-anim">
+                <div class="w-[300px] md:w-[450px] aspect-square cut-corner bg-danger p-1 relative z-10">
+                    <img src="https://images.unsplash.com/photo-1618366712010-f4ae9c647dcb?auto=format&fit=crop&q=80&w=800" class="w-full h-full object-cover cut-corner" alt="Setup High-End">
+                </div>
+                <!-- Elementos decorativos atrás da imagem -->
+                <div class="absolute -top-6 -right-6 w-32 h-32 border-2 border-cyber opacity-50 z-0"></div>
+                <div class="absolute -bottom-6 -left-6 w-48 h-48 bg-cyber/10 blur-2xl z-0"></div>
+            </div>
+        </div>
+
+        <!-- Banner rotativo na base do Hero -->
+        <div class="absolute bottom-0 left-0 w-full bg-danger text-void font-display font-bold text-xs uppercase overflow-hidden py-2 flex whitespace-nowrap">
+            <div class="marquee flex gap-10">
+                <span>/// ALTA PERFORMANCE /// 144HZ MINIMUM /// NO LAG /// RTX ON ///</span>
+                <span>/// ALTA PERFORMANCE /// 144HZ MINIMUM /// NO LAG /// RTX ON ///</span>
+                <span>/// ALTA PERFORMANCE /// 144HZ MINIMUM /// NO LAG /// RTX ON ///</span>
+            </div>
+        </div>
+    </header>
+
+    <!-- Loja / Loot (Cartões com efeito 3D) -->
+    <section id="loot" class="container mx-auto px-6 relative z-10">
+        <div class="flex flex-col md:flex-row justify-between items-end mb-16 border-b border-white/10 pb-6">
+            <div>
+                <h2 class="text-3xl md:text-5xl font-display font-bold uppercase text-white"><span class="text-danger">///</span> ARSENAL</h2>
+            </div>
+            <p class="text-gray-500 text-xs tracking-widest uppercase mt-4 md:mt-0">Inventário atualizado 04.2026</p>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-10">
+            
+            <!-- Produto 1 (Com Tilt 3D) -->
+            <div class="tilt-card bg-void border border-white/10 cut-corner p-6 relative group transition-colors hover:border-cyber">
+                <!-- Marca d'água de fundo -->
+                <div class="absolute top-4 right-4 text-6xl font-display font-bold text-white/5 pointer-events-none transition-all group-hover:text-cyber/10">01</div>
+                
+                <div class="w-full h-48 bg-gray-900 cut-corner overflow-hidden mb-6 relative">
+                    <img src="https://images.unsplash.com/photo-1587202372775-9056ba96f091?auto=format&fit=crop&q=80&w=600" class="w-full h-full object-cover grayscale group-hover:grayscale-0 transition-all duration-500" alt="Mochila Tática">
+                    <div class="absolute bottom-2 left-2 bg-danger text-void text-[9px] px-2 py-1 font-bold uppercase">Heavy Duty</div>
+                </div>
+                
+                <h3 class="text-xl font-bold text-white uppercase mb-2">Mochila Tática "Aegis"</h3>
+                <p class="text-cyber text-lg font-bold mb-4">R$ 380,00</p>
+                <p class="text-gray-500 text-sm mb-6 h-16">Estrutura blindada e impermeável. Espaço perfeito para acomodar máquinas parrudas e equipamentos pesados com total segurança na rua.</p>
+                
+                <button class="w-full btn-cut border border-white/20 text-white py-3 text-xs uppercase font-bold hover:bg-cyber hover:text-void hover:border-cyber transition-all">
+                    [ EXTRAIR ITEM ]
+                </button>
+            </div>
+
+            <!-- Produto 2 -->
+            <div class="tilt-card bg-void border border-white/10 cut-corner p-6 relative group transition-colors hover:border-danger">
+                <div class="absolute top-4 right-4 text-6xl font-display font-bold text-white/5 pointer-events-none transition-all group-hover:text-danger/10">02</div>
+                
+                <div class="w-full h-48 bg-gray-900 cut-corner overflow-hidden mb-6 relative">
+                    <img src="https://images.unsplash.com/photo-1615663245857-ac1eeb5304ca?auto=format&fit=crop&q=80&w=600" class="w-full h-full object-cover grayscale group-hover:grayscale-0 transition-all duration-500" alt="Mousepad">
+                    <div class="absolute bottom-2 left-2 bg-white text-void text-[9px] px-2 py-1 font-bold uppercase">Speed</div>
+                </div>
+                
+                <h3 class="text-xl font-bold text-white uppercase mb-2">Pad "Águia de Prata"</h3>
+                <p class="text-danger text-lg font-bold mb-4">R$ 145,00</p>
+                <p class="text-gray-500 text-sm mb-6 h-16">Superfície micro-texturizada para precisão absoluta. Deslize rápido para garantir o headshot antes mesmo do drop do beat.</p>
+                
+                <button class="w-full btn-cut border border-white/20 text-white py-3 text-xs uppercase font-bold hover:bg-danger hover:text-void hover:border-danger transition-all">
+                    [ EXTRAIR ITEM ]
+                </button>
+            </div>
+
+            <!-- Produto 3 -->
+            <div class="tilt-card bg-void border border-white/10 cut-corner p-6 relative group transition-colors hover:border-white">
+                <div class="absolute top-4 right-4 text-6xl font-display font-bold text-white/5 pointer-events-none transition-all group-hover:text-white/10">03</div>
+                
+                <div class="w-full h-48 bg-gray-900 cut-corner overflow-hidden mb-6 relative">
+                    <img src="https://images.unsplash.com/photo-1550745165-9bc0b252726f?auto=format&fit=crop&q=80&w=600" class="w-full h-full object-cover grayscale group-hover:grayscale-0 transition-all duration-500" alt="Decoração">
+                    <div class="absolute bottom-2 left-2 bg-cyber text-void text-[9px] px-2 py-1 font-bold uppercase">Artifact</div>
+                </div>
+                
+                <h3 class="text-xl font-bold text-white uppercase mb-2">Relíquia do Survival</h3>
+                <p class="text-white text-lg font-bold mb-4">R$ 210,00</p>
+                <p class="text-gray-500 text-sm mb-6 h-16">Item de colecionador para o teu setup. Uma máquina de escrever em miniatura com suporte para celular. Salve o seu progresso.</p>
+                
+                <button class="w-full btn-cut border border-white/20 text-white py-3 text-xs uppercase font-bold hover:bg-white hover:text-void transition-all">
+                    [ EXTRAIR ITEM ]
+                </button>
+            </div>
+
+        </div>
+    </section>
+
+    <!-- Footer Terminal -->
+    <footer class="border-t border-white/10 bg-void pt-16 pb-8 text-center relative overflow-hidden">
+        <div class="absolute top-0 left-1/2 -translate-x-1/2 w-full max-w-lg h-1 bg-gradient-to-r from-transparent via-danger to-transparent"></div>
+        
+        <h2 class="text-2xl font-display font-bold text-white uppercase mb-4">SISTEMA <span class="text-danger">OFFLINE</span></h2>
+        <p class="text-gray-600 text-xs tracking-[0.3em] uppercase mb-10">Conexão Encerrada.</p>
+        
+        <div class="flex justify-center gap-6 mb-10 text-gray-400 text-xs font-bold uppercase">
+            <a href="#" class="hover:text-cyber transition-colors">> LOGS</a>
+            <a href="#" class="hover:text-cyber transition-colors">> SUPORTE_TÁTICO</a>
+            <a href="#" class="hover:text-cyber transition-colors">> TRANSMISSÃO</a>
+        </div>
+        
+        <p class="text-gray-800 text-[10px] font-mono">NEXUS_CORE © 2026. PROTOCOLO DE SEGURANÇA ATIVADO.</p>
+    </footer>
+
+    <script>
+        // 1. Inicializar Efeito 3D nos Cartões de Produto
+        VanillaTilt.init(document.querySelectorAll(".tilt-card"), {
+            max: 15,          // Rotação máxima
+            speed: 400,       // Velocidade da transição
+            glare: true,      // Efeito de brilho de luz
+            "max-glare": 0.2,
+            scale: 1.02
+        });
+
+        // 2. Terminal Boot Screen Animation (GSAP)
+        const bootLines = document.querySelectorAll('#boot-text p');
+        const tlBoot = gsap.timeline();
+        
+        // Esconde as linhas inicialmente
+        gsap.set(bootLines, { opacity: 0 });
+
+        // Animação de digitação fake
+        bootLines.forEach((line, index) => {
+            tlBoot.to(line, { opacity: 1, duration: 0.1, delay: 0.2 });
+        });
+
+        // Desaparece a tela de boot e revela o site
+        tlBoot.to("#boot-screen", { 
+            opacity: 0, 
+            duration: 0.5, 
+            delay: 0.5, 
+            onComplete: () => {
+                document.getElementById('boot-screen').style.display = 'none';
+                
+                // Dispara animações do conteúdo principal após o boot
+                gsap.from(".glitch-wrapper", { opacity: 0, x: -50, duration: 0.8, ease: "power3.out" });
+                gsap.from(".float-anim", { opacity: 0, scale: 0.9, duration: 1, ease: "back.out(1.5)" });
+            } 
+        });
+
+        // 3. Efeito de flutuação suave na imagem do Hero
+        gsap.to(".float-anim", {
+            y: -15,
+            duration: 3,
+            repeat: -1,
+            yoyo: true,
+            ease: "sine.inOut"
+        });
+
+        // 4. Animação de Letreiro Infinito (Marquee)
+        gsap.to(".marquee", {
+            xPercent: -50,
+            ease: "none",
+            duration: 10,
+            repeat: -1
+        });
+    </script>
+</body>
+</html>
